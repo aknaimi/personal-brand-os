@@ -102,6 +102,30 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
   .cta{padding:14px 18px;font-size:16px}
   .cal td{width:64px}
 }
+
+/* Full-screen writing, like a note */
+#fw{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;background:var(--bg);color:var(--ink)}
+#fw .fwbar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1.5px solid var(--soft)}
+#fwt{display:block;width:100%;max-width:720px;margin:0 auto;height:calc(100vh - 70px);border:0;border-radius:0;padding:20px max(16px,env(safe-area-inset-left,0px));font-size:18px;line-height:1.55;resize:none;outline:none;background:transparent}
+/* Sidebar list */
+#side{display:none}
+#side h3{margin:0 0 8px}
+.si{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:transparent;border:0;border-radius:12px;padding:10px 12px;font-weight:600;color:var(--ink)}
+.si:hover{background:var(--soft)}.si.on{background:var(--ink);color:var(--invert)}.si.on .small{color:var(--invert)}
+.si.rd span:first-child{color:var(--ok)}.si.on.rd span:first-child{color:var(--invert)}
+/* Wide screens: horizontal layout */
+@media (min-width:900px){
+  .wrap{max-width:1280px;padding-block:20px 40px}
+  h1{font-size:56px;line-height:.9}
+  .star{width:150px;height:150px;right:auto;left:300px;top:0}
+  .stats{max-width:720px}
+  #layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+  #side{display:flex;flex-direction:column;gap:2px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;border:1.5px solid var(--line);border-radius:20px;padding:12px}
+  .nav{position:fixed;top:16px;right:24px;left:auto;bottom:auto}
+  .fab{display:none}
+  textarea.li{min-height:420px;font-size:16px}
+  #main>.row.between:first-child{display:none}
+}
 </style>
 </head><body>
 <div id="login" class="login" hidden><div class="box" style="max-width:420px;margin:12vh auto 0;background:var(--bg)"><h2>Personal Brand OS</h2><p class="small">Sign in to see your week.</p>
@@ -114,7 +138,7 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
   <p class="sub">The Sunday sitting. LinkedIn first, then X copies, then the NW recordings and review.</p>
   <div class="stats" id="stats"></div>
   <div class="row between"><span class="pill" id="count">Loading…</span><label class="small row"><input type="checkbox" id="onlyOpen"> Only open</label></div>
-  <main id="main" style="display:flex;flex-direction:column;gap:14px"><div class="empty">Loading the week… Open this page signed in to claude.ai.</div></main>
+  <div id="layout"><aside id="side" aria-label="Posts"></aside><main id="main" style="display:flex;flex-direction:column;gap:14px;min-width:0"><div class="empty">Loading the week…</div></main></div>
 </div>
 <nav class="nav" aria-label="Sections">
   <button data-tab="posts" aria-current="page">LinkedIn · X</button>
@@ -122,6 +146,7 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
   <button data-tab="cal">Calendar</button>
 </nav>
 <button class="fab" id="fab" aria-label="Back to top">A</button>
+<dialog id="fw" aria-label="Write full screen"><div class="fwbar"><span class="small" id="fwh"></span><span class="small" id="fws">Saved</span><button class="cta" id="fwd" style="width:auto;padding:8px 18px">Done</button></div><textarea id="fwt" spellcheck="true"></textarea></dialog>
 <div id="toast" role="status" hidden></div>
 <dialog id="lb" aria-label="Photo, full size" onclick="this.close()"><img alt="Photo, full size"><span class="small">Tap anywhere to close</span></dialog>
 
@@ -170,7 +195,12 @@ function postsList(){let l=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='k
 function nwList(){let l=items.filter(i=>i.nw&&verdictOf(i)!=='kill'&&(i.lane==='nw-only'||i.nw.suits!==false));if($('#onlyOpen').checked)l=l.filter(i=>!i.nw.recorded);return l}
 function renderStats(){const s=stats,el=$('#stats');if(!s){el.innerHTML='';return}
   el.innerHTML=['linkedin','x','ig'].map(k=>{const p=s[k]||{};return `<div class="stat"><h3>${k==='ig'?'NW · IG':k==='x'?'X':'LinkedIn'}</h3><div class="n">${fmt(p.total)}</div><div class="t" title="${esc(p.best?.title)}">${p.best?('Best: '+esc(p.best.title)):esc(p.label||'')}</div></div>`}).join('')}
-function render(){renderStats();document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));if(tab==='posts')renderPosts();else if(tab==='nw')renderNW();else renderCal()}
+function renderSide(){const el=$('#side');if(!el)return;if(tab==='cal'){el.innerHTML='';return}
+  const list=tab==='nw'?nwList():postsList(),k=tab==='nw'?'nw':'posts';
+  el.innerHTML=`<h3>${tab==='nw'?'To record':'Posts'}</h3>`+list.map((it,i)=>{const sc=it.schedule,st=tab==='nw'?(it.nw?.recorded?'✓':''):(sc?.status==='done'?'✓✓':sc?'✓':'');
+    return `<button class="si ${i===idx[k]?'on':''} ${st?'rd':''}" data-i="${i}"><span>${st?st+' ':''}${esc(it.title)}</span>${sc&&tab!=='nw'?`<span class="small">${niceDate(sc.date)}</span>`:''}</button>`}).join('');
+  el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx[k]=+b.dataset.i;render();document.querySelector('#main').scrollTo?.(0,0)})}
+function render(){renderStats();document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));if(tab==='posts')renderPosts();else if(tab==='nw')renderNW();else renderCal();renderSide()}
 function navRow(key,list){const i=idx[key];return `<div class="row between"><span class="pill">${list.length?`${i+1} of ${list.length}`:'0'}</span><div class="row"><button class="ghost" id="prev" ${i<=0?'disabled':''} aria-label="Previous">←</button><button class="ghost" id="next" ${i>=list.length-1?'disabled':''} aria-label="Next">→</button></div></div>`}
 function wireNav(key){const p=$('#prev'),n=$('#next');if(p)p.onclick=()=>{idx[key]--;render()};if(n)n.onclick=()=>{idx[key]++;render()}}
 
@@ -196,6 +226,7 @@ function renderPosts(){
     ${t?`<div class="tweet"><h3>Your tweet${t.date?' · '+esc(t.date):''}</h3><p>${esc(t.text)}</p><div class="small">♥ ${fmt(t.likes)} · 🔖 ${fmt(t.bookmarks)} · 👁 ${fmt(t.views)}${/^https:\/\//.test(t.url||'')?` · <a href="${esc(t.url)}" target="_blank" rel="noopener">Open on X</a>`:''}</div></div>`:''}
     <h3><label for="li">LinkedIn · edit here, saves when you click away</label></h3>
     <textarea id="li" class="li">${esc(it.linkedin)}</textarea>
+    <button class="ghost" id="focusBtn" type="button" style="align-self:flex-start">⤢ Write full screen</button>
     <div class="row"><button class="pill" id="copyBtn">Copy</button><span class="small">${x?.status==='done'?esc(x.text||'X copy booked.'):'X copy: Claude loads your final in Buffer for the next day, 16:00 Paris.'}</span></div>
     ${sc&&sc.status!=='done'?`<div class="ready"><b>✓ Ready</b><span>LinkedIn ${niceDate(sc.date)} ${esc(sc.time)} · X the day after, 16:00</span><span class="small">Scheduled once you type "go" in chat (you also get a reminder).</span><button class="ghost" id="chg" type="button">Change day or take off</button></div>`:''}
     ${sc?.status==='done'?'':`<div class="box" style="padding:12px;border-style:dashed" id="qbox" ${sc?'hidden':''}>
@@ -215,6 +246,9 @@ function renderPosts(){
   wireNav('posts');
   const li=$('#li'),grow=()=>{li.style.height='auto';li.style.height=li.scrollHeight+'px'};grow();li.oninput=grow;
   li.onchange=e=>save(it,{linkedin:e.target.value});
+  $('#focusBtn').onclick=()=>{const d=$('#fw'),ta=$('#fwt');ta.value=li.value;$('#fwh').textContent=it.title;d.showModal();ta.focus();
+    let tm;ta.oninput=()=>{clearTimeout(tm);$('#fws').textContent='Editing…';tm=setTimeout(async()=>{li.value=ta.value;await save(it,{linkedin:ta.value});$('#fws').textContent='Saved'},700)};
+    $('#fwd').onclick=async()=>{clearTimeout(tm);li.value=ta.value;if(ta.value!==it.linkedin)await save(it,{linkedin:ta.value});d.close();render()}};
   const cg=$('#chg');if(cg)cg.onclick=()=>{const q=$('#qbox');q.hidden=!q.hidden};
   const tr=$('#trash');if(tr)tr.onclick=async()=>{await save(it,{verdict:'kill',schedule:null});render();toast('Deleted: '+it.title)};
   $('#copyBtn').onclick=async e=>{try{await navigator.clipboard.writeText(li.value);e.target.textContent='Copied'}catch{li.select();e.target.textContent='Selected'}};
