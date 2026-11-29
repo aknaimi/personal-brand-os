@@ -230,6 +230,7 @@ function renderPosts(){
       <div><b>X</b><span class="${x?.status==='done'?'okt':''}">${x?.status==='done'?'✓ '+esc(x.text||'Booked in Buffer'):sc?'Goes out the day after LinkedIn, 16:00 Paris, from your final':'Follows once LinkedIn is scheduled'}</span></div>
       <div><b>NW</b><span>${it.nw?.suits===false?'Not for NW':it.nw?.recorded?'✓ Recorded':'Recording card on the NW tab'}</span></div>
     </div>
+    ${it.repost?`<div class="tweet"><h3>Repost of the week</h3><p>${esc(it.repost.who||'')}</p>${/^https:\/\//.test(it.repost.url||'')?`<a class="small" href="${esc(it.repost.url)}" target="_blank" rel="noopener">Open the post to repost it</a>`:''}</div>`:''}
     ${it.remix?`<div class="tweet"><h3>Remix · shape borrowed</h3>${it.remix.joke?`<p style="font-weight:700">The joke: ${esc(it.remix.joke)}</p>`:''}<p>${esc(it.remix.shape)}</p><div class="small">From ${esc(it.remix.from)}. Words are yours.${/^https:\/\//.test(it.remix.url||'')?` · <a href="${esc(it.remix.url)}" target="_blank" rel="noopener">See the original</a>`:''}</div>${it.remix.why?`<div class="small">${esc(it.remix.why)}</div>`:''}</div>`:''}
     ${t?`<div class="tweet"><h3>Your tweet${t.date?' · '+esc(t.date):''}</h3><p>${esc(t.text)}</p><div class="small">♥ ${fmt(t.likes)} · 🔖 ${fmt(t.bookmarks)} · 👁 ${fmt(t.views)}${/^https:\/\//.test(t.url||'')?` · <a href="${esc(t.url)}" target="_blank" rel="noopener">Open on X</a>`:''}</div></div>`:''}
     <h3><label for="li">LinkedIn · edit here, saves when you click away</label></h3>
