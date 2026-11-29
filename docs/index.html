@@ -204,6 +204,7 @@ function render(){renderStats();document.querySelectorAll('.nav button').forEach
 function navRow(key,list){const i=idx[key];return `<div class="row between"><span class="pill">${list.length?`${i+1} of ${list.length}`:'0'}</span><div class="row"><button class="ghost" id="prev" ${i<=0?'disabled':''} aria-label="Previous">←</button><button class="ghost" id="next" ${i>=list.length-1?'disabled':''} aria-label="Next">→</button></div></div>`}
 function wireNav(key){const p=$('#prev'),n=$('#next');if(p)p.onclick=()=>{idx[key]--;render()};if(n)n.onclick=()=>{idx[key]++;render()}}
 
+function tasteBox(){const t=stats&&stats.taste;if(!t||!(t.lines||[]).length)return'';return `<details class="box" style="padding:12px 14px"><summary class="small" style="cursor:pointer"><b>What Claude learned from your picks</b> · ${esc(t.updated||'')}</summary><ul style="margin-top:8px">${t.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`}
 function renderPosts(){
   const list=postsList(),all=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'),done=all.filter(i=>i.verdict).length,killed=items.filter(i=>verdictOf(i)==='kill').length;
   $('#count').textContent=`${all.length-done} of ${all.length} to decide${killed?` · ${killed} killed`:''}`;
@@ -214,7 +215,7 @@ function renderPosts(){
   const own=it.ownImage&&safeUrl(it.ownImage.url)?it.ownImage:null;
   const sg=it.imageSuggest&&safeUrl(it.imageSuggest.url)?it.imageSuggest:null;
   const imgs=(sg?`<label class="sugg"><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" alt="Claude's photo pick"><span><b>Claude's pick</b><br><span class="small">${esc(sg.why)}</span></span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" alt="Your photo"><span>Your photo</span><button class="pill" id="ownRm" type="button">Remove</button></label>`:'')+(it.images||[]).map((s,i)=>`<label><input type="radio" name="img" value="${i}" ${it.imagePick===i?'checked':''}><span>${esc(s)}</span></label>`).join('');
-  $('#main').innerHTML=`${navRow('posts',list)}
+  $('#main').innerHTML=`${tasteBox()}${navRow('posts',list)}
   <article class="box">
     <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc?'color:var(--ok)':''}">${sc?(sc.status==='done'?'✓✓ ':'✓ '):''}${esc(it.title)}</h2>${sc?.status==='done'?'':'<button class="ghost" id="trash" aria-label="Delete this idea" title="Delete this idea">🗑</button>'}</div>
     <div class="status">
@@ -222,7 +223,7 @@ function renderPosts(){
       <div><b>X</b><span class="${x?.status==='done'?'okt':''}">${x?.status==='done'?'✓ '+esc(x.text||'Booked in Buffer'):sc?'Goes out the day after LinkedIn, 16:00 Paris, from your final':'Follows once LinkedIn is scheduled'}</span></div>
       <div><b>NW</b><span>${it.nw?.suits===false?'Not for NW':it.nw?.recorded?'✓ Recorded':'Recording card on the NW tab'}</span></div>
     </div>
-    ${it.remix?`<div class="tweet"><h3>Remix · shape borrowed</h3><p>${esc(it.remix.shape)}</p><div class="small">From ${esc(it.remix.from)}. Words are yours.</div></div>`:''}
+    ${it.remix?`<div class="tweet"><h3>Remix · shape borrowed</h3><p>${esc(it.remix.shape)}</p><div class="small">From ${esc(it.remix.from)}. Words are yours.${/^https:\/\//.test(it.remix.url||'')?` · <a href="${esc(it.remix.url)}" target="_blank" rel="noopener">See the original</a>`:''}</div>${it.remix.why?`<div class="small">${esc(it.remix.why)}</div>`:''}</div>`:''}
     ${t?`<div class="tweet"><h3>Your tweet${t.date?' · '+esc(t.date):''}</h3><p>${esc(t.text)}</p><div class="small">♥ ${fmt(t.likes)} · 🔖 ${fmt(t.bookmarks)} · 👁 ${fmt(t.views)}${/^https:\/\//.test(t.url||'')?` · <a href="${esc(t.url)}" target="_blank" rel="noopener">Open on X</a>`:''}</div></div>`:''}
     <h3><label for="li">LinkedIn · edit here, saves when you click away</label></h3>
     <textarea id="li" class="li">${esc(it.linkedin)}</textarea>
@@ -357,7 +358,7 @@ async function startApp(){
   const t=setTimeout(()=>{$('#count').textContent='Still loading…'},10000);
   db.collection('ideas').onSnapshot(s=>{clearTimeout(t);items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??0)-(b.order??0));if(!busy())render()},e=>{clearTimeout(t);$('#count').textContent='Ideas unavailable ('+e.code+')'});
   db.collection('calendar').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='booked');cal=d?d.data():{items:[]};if(tab==='cal'&&!busy())render()},()=>{});
-  db.collection('stats').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='latest');stats=d?d.data():null;renderStats()},()=>{});
+  db.collection('stats').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='latest'),tq=s.docs.find(x=>x.id==='taste');stats=d?d.data():null;if(stats&&tq)stats.taste=tq.data();renderStats();if(tab==='posts'&&!busy())render()},()=>{});
   db.collection('rounds').onSnapshot(s=>{rounds=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.order??0)-(a.order??0));if(tab==='nw'&&!busy())render()},()=>{});
   db.collection('notes').onSnapshot(s=>{notes=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='nw'&&!busy())render()},()=>{});
 }
