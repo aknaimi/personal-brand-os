@@ -127,6 +127,12 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
   textarea.li{min-height:420px;font-size:16px}
   #main>.row.between:first-child{display:none}
 }
+
+.lip{border:1px solid var(--soft);border-radius:12px;overflow:hidden;background:var(--bg)}
+.lih{display:flex;gap:10px;align-items:center;padding:12px 14px 6px}
+.lia{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--invert);display:grid;place-items:center;font-weight:700}
+.lit{white-space:pre-wrap;padding:4px 14px 12px;font-size:14px}
+.lip img{display:block;width:100%;max-height:640px;object-fit:cover;cursor:zoom-in}
 </style>
 </head><body>
 <div id="login" class="login" hidden><div class="box" style="max-width:420px;margin:12vh auto 0;background:var(--bg)"><h2>Personal Brand OS</h2><p class="small">Sign in to see your week.</p>
@@ -187,7 +193,7 @@ const MOODS=['calm','punchy','funny','reflective'],FOOT=['me talking','b-roll','
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},4500)}
 function nextWeekday(){const taken=new Set([...(cal.items||[]).filter(x=>x.platform==='LinkedIn').map(x=>x.date),...items.filter(i=>i.schedule?.date).map(i=>i.schedule.date)]);const d=new Date();d.setHours(12);for(let k=0;k<60;k++){d.setDate(d.getDate()+1);const s=d.toISOString().slice(0,10);if(d.getDay()!==0&&d.getDay()!==6&&!taken.has(s))return s}return d.toISOString().slice(0,10)}
 function zoom(src){const b=$('#lb');b.querySelector('img').src=src;b.showModal()}
-document.addEventListener('click',e=>{const im=e.target.closest('.opts img,.sugg img');if(!im)return;e.preventDefault();e.stopPropagation();zoom(im.src)},true);
+document.addEventListener('click',e=>{const im=e.target.closest('.opts img,.sugg img,.lip img');if(!im)return;e.preventDefault();e.stopPropagation();zoom(im.src)},true);
 async function save(it,patch){Object.assign(it,patch);if(!db){toast('Not saved: open signed in to claude.ai');return}
   try{await db.collection('ideas').doc(it.id).update(patch)}catch(e){toast('Not saved ('+(e.code||'error')+')')}}
 const verdictOf=i=>i.verdict==='bin'?'kill':i.verdict==='tweak'?'refine':i.verdict;
@@ -224,7 +230,7 @@ function renderPosts(){
       <div><b>X</b><span class="${x?.status==='done'?'okt':''}">${x?.status==='done'?'✓ '+esc(x.text||'Booked in Buffer'):sc?'Goes out the day after LinkedIn, 16:00 Paris, from your final':'Follows once LinkedIn is scheduled'}</span></div>
       <div><b>NW</b><span>${it.nw?.suits===false?'Not for NW':it.nw?.recorded?'✓ Recorded':'Recording card on the NW tab'}</span></div>
     </div>
-    ${it.remix?`<div class="tweet"><h3>Remix · shape borrowed</h3><p>${esc(it.remix.shape)}</p><div class="small">From ${esc(it.remix.from)}. Words are yours.${/^https:\/\//.test(it.remix.url||'')?` · <a href="${esc(it.remix.url)}" target="_blank" rel="noopener">See the original</a>`:''}</div>${it.remix.why?`<div class="small">${esc(it.remix.why)}</div>`:''}</div>`:''}
+    ${it.remix?`<div class="tweet"><h3>Remix · shape borrowed</h3>${it.remix.joke?`<p style="font-weight:700">The joke: ${esc(it.remix.joke)}</p>`:''}<p>${esc(it.remix.shape)}</p><div class="small">From ${esc(it.remix.from)}. Words are yours.${/^https:\/\//.test(it.remix.url||'')?` · <a href="${esc(it.remix.url)}" target="_blank" rel="noopener">See the original</a>`:''}</div>${it.remix.why?`<div class="small">${esc(it.remix.why)}</div>`:''}</div>`:''}
     ${t?`<div class="tweet"><h3>Your tweet${t.date?' · '+esc(t.date):''}</h3><p>${esc(t.text)}</p><div class="small">♥ ${fmt(t.likes)} · 🔖 ${fmt(t.bookmarks)} · 👁 ${fmt(t.views)}${/^https:\/\//.test(t.url||'')?` · <a href="${esc(t.url)}" target="_blank" rel="noopener">Open on X</a>`:''}</div></div>`:''}
     <h3><label for="li">LinkedIn · edit here, saves when you click away</label></h3>
     <textarea id="li" class="li">${esc(it.linkedin)}</textarea>
@@ -238,6 +244,8 @@ function renderPosts(){
       <button class="cta" id="schedOk">${sc?'Save new day and time':'Add to the go list'}</button>
       ${sc?'<button class="ghost" id="schedClear">Take off the go list</button>':''}
       <span class="small">This only adds it to the go list. Nothing is scheduled until you type "go" in chat: then Claude schedules it on LinkedIn and the X copy the day after at 16:00.</span></div>`}
+    <h3>How it looks on LinkedIn</h3>
+    <div class="lip" id="lip"></div>
     <h3>Image · tap again to clear · or add your own</h3>
     <div class="opts">${imgs}</div>
     ${assetsNS?`<div class="row"><button class="ghost" id="ownAdd" type="button">＋ Add your own photo</button><span class="small">or paste a screenshot (⌘V)</span><input type="file" id="ownFile" accept="image/*" hidden></div>`:''}
@@ -248,6 +256,10 @@ function renderPosts(){
   wireNav('posts');
   const li=$('#li'),grow=()=>{li.style.height='auto';li.style.height=li.scrollHeight+'px'};grow();li.oninput=grow;
   li.onchange=e=>save(it,{linkedin:e.target.value});
+  const picked=()=>it.imagePick==='sugg'&&sg?med(sg.url):it.imagePick==='own'&&own?med(own.url):'';
+  const drawLip=()=>{const t=li.value.replace(/\u2800/g,'');const short=t.length>210||t.split('\n').length>4;const head=short?t.split('\n').slice(0,4).join('\n').slice(0,210):t;
+    const im=picked();$('#lip').innerHTML=`<div class="lih"><span class="lia">A</span><div><b>Anton Naimi</b><div class="small">I make ads · now · 🌐</div></div></div><div class="lit">${esc(head)}${short?'<span class="small"> …more</span>':''}</div>${im?`<img src="${esc(im)}" alt="Post image">`:'<div class="small" style="padding:10px 14px">No image picked</div>'}`};
+  drawLip();li.addEventListener('input',drawLip);
   $('#focusBtn').onclick=()=>{const d=$('#fw'),ta=$('#fwt');ta.value=li.value;$('#fwh').textContent=it.title;d.showModal();ta.focus();
     let tm;ta.oninput=()=>{clearTimeout(tm);$('#fws').textContent='Editing…';tm=setTimeout(async()=>{li.value=ta.value;await save(it,{linkedin:ta.value});$('#fws').textContent='Saved'},700)};
     $('#fwd').onclick=async()=>{clearTimeout(tm);li.value=ta.value;if(ta.value!==it.linkedin)await save(it,{linkedin:ta.value});d.close();render()}};
@@ -262,7 +274,7 @@ function renderPosts(){
   const so=$('#schedOk');if(so)so.onclick=async()=>{const d=$('#sd').value,tm=$('#st').value||'07:00';if(!d)return;if(li.value!==it.linkedin)await save(it,{linkedin:li.value});await save(it,{schedule:{date:d,time:tm,status:'queued'},verdict:it.verdict||'keep'});render();toast(`On the go list for ${niceDate(d)} ${tm}. Type "go" in chat to schedule.`)};
   const sc2=$('#schedClear');if(sc2)sc2.onclick=async()=>{await save(it,{schedule:null});render()};
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const v=verdictOf(it)===b.dataset.v?null:b.dataset.v;await save(it,{verdict:v,linkedin:li.value});if(v&&!$('#onlyOpen').checked&&idx.posts<list.length-1)idx.posts++;render()});
-  document.querySelectorAll('input[name="img"]').forEach(r=>r.onclick=e=>{const v=['own','sugg'].includes(e.target.value)?e.target.value:Number(e.target.value);if(it.imagePick===v){e.target.checked=false;save(it,{imagePick:null})}else save(it,{imagePick:v})});
+  document.querySelectorAll('input[name="img"]').forEach(r=>r.onclick=e=>{const v=['own','sugg'].includes(e.target.value)?e.target.value:Number(e.target.value);if(it.imagePick===v){e.target.checked=false;save(it,{imagePick:null})}else save(it,{imagePick:v});drawLip()});
   const oa=$('#ownAdd');if(oa){oa.onclick=()=>$('#ownFile').click();$('#ownFile').onchange=e=>{const f=e.target.files[0];if(f)addOwn(it,f)}}
   const orm=$('#ownRm');if(orm)orm.onclick=async e=>{e.preventDefault();const old=it.ownImage;await save(it,{ownImage:null,imagePick:it.imagePick==='own'?null:it.imagePick});try{if(old?.id)await assetsNS.delete(old.id)}catch{};render()};
 }
