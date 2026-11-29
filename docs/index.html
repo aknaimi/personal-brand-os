@@ -111,6 +111,7 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
 #side{display:none}
 #side h3{margin:0 0 8px}
 .si{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:transparent;border:0;border-radius:12px;padding:10px 12px;font-weight:600;color:var(--ink)}
+#yes[aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
 .si:hover{background:var(--soft)}.si.on{background:var(--ink);color:var(--invert)}.si.on .small{color:var(--invert)}
 .si.rd span:first-child{color:var(--ok)}.si.on.rd span:first-child{color:var(--invert)}
 /* Wide screens: horizontal layout */
@@ -217,7 +218,7 @@ function renderPosts(){
   const imgs=(sg?`<label class="sugg"><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" alt="Claude's photo pick"><span><b>Claude's pick</b><br><span class="small">${esc(sg.why)}</span></span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" alt="Your photo"><span>Your photo</span><button class="pill" id="ownRm" type="button">Remove</button></label>`:'')+(it.images||[]).map((s,i)=>`<label><input type="radio" name="img" value="${i}" ${it.imagePick===i?'checked':''}><span>${esc(s)}</span></label>`).join('');
   $('#main').innerHTML=`${tasteBox()}${navRow('posts',list)}
   <article class="box">
-    <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc?'color:var(--ok)':''}">${sc?(sc.status==='done'?'✓✓ ':'✓ '):''}${esc(it.title)}</h2>${sc?.status==='done'?'':'<button class="ghost" id="trash" aria-label="Delete this idea" title="Delete this idea">🗑</button>'}</div>
+    <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc?'color:var(--ok)':''}">${sc?(sc.status==='done'?'✓✓ ':'✓ '):''}${esc(it.title)}</h2>${sc?.status==='done'?'':`<div class="row" style="flex-wrap:nowrap"><button class="ghost" id="yes" aria-label="Yes, keep" title="Yes, keep" aria-pressed="${verdictOf(it)==='keep'}">👍</button><button class="ghost" id="trash" aria-label="No, delete this idea" title="No, delete">🗑</button></div>`}</div>
     <div class="status">
       <div><b>LinkedIn</b><span class="${sc?.status==='done'?'okt':''}">${sc?.status==='done'?`✓ Scheduled · ${niceDate(sc.date)} ${esc(sc.time)}`:sc?`Ready for ${niceDate(sc.date)} ${esc(sc.time)}, waiting for your "go"`:'Not on the go list yet'}</span></div>
       <div><b>X</b><span class="${x?.status==='done'?'okt':''}">${x?.status==='done'?'✓ '+esc(x.text||'Booked in Buffer'):sc?'Goes out the day after LinkedIn, 16:00 Paris, from your final':'Follows once LinkedIn is scheduled'}</span></div>
@@ -251,6 +252,7 @@ function renderPosts(){
     let tm;ta.oninput=()=>{clearTimeout(tm);$('#fws').textContent='Editing…';tm=setTimeout(async()=>{li.value=ta.value;await save(it,{linkedin:ta.value});$('#fws').textContent='Saved'},700)};
     $('#fwd').onclick=async()=>{clearTimeout(tm);li.value=ta.value;if(ta.value!==it.linkedin)await save(it,{linkedin:ta.value});d.close();render()}};
   const cg=$('#chg');if(cg)cg.onclick=()=>{const q=$('#qbox');q.hidden=!q.hidden};
+  const ys=$('#yes');if(ys)ys.onclick=async()=>{await save(it,{verdict:'keep'});if(idx.posts<list.length-1)idx.posts++;render();toast('Kept: '+it.title)};
   const tr=$('#trash');if(tr)tr.onclick=async()=>{await save(it,{verdict:'kill',schedule:null});render();toast('Deleted: '+it.title)};
   $('#copyBtn').onclick=async e=>{try{await navigator.clipboard.writeText(li.value);e.target.textContent='Copied'}catch{li.select();e.target.textContent='Selected'}};
   const sdI=$('#sd');if(sdI){const show=()=>{const d=sdI.value;if(!d)return;const nx=new Date(d+'T12:00');nx.setDate(nx.getDate()+1);const d2=nx.toISOString().slice(0,10);
