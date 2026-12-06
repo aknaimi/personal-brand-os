@@ -1,6 +1,7 @@
 # Personal Brand OS
 
-Anton's Sunday sitting for LinkedIn, X and Naimi Wisdom, as an installable web app (iPhone Home Screen, Mac Dock).
+Retired on 6 Dec 2026. The app lives again as Anton's pinned claude.ai artifact (https://claude.ai/artifact/Bngom3WyXGoMpDAhnuzNGm), which Claude reads and writes with the claude-artifacts MCP.
 
-- App: `docs/` (GitHub Pages). Data and media live in Supabase behind Anton's login; nothing private is in this repo.
-- Claude's side: `tools/pbos.py` (list, golist, set, update, delete, upload, import) through the `ingest` edge function. Its secret lives in `.env`, which is never committed.
+- `artifact/index.html`: the artifact page's source (published with publish_files).
+- `docs/`: GitHub Pages, now only a pointer to the artifact.
+- `tools/pbos.py`: the old Supabase door, kept for reading the backup only. Do not write new cards there.
