@@ -140,7 +140,7 @@ textarea,input[type=date],input[type=time],input[type=text],input[type=password]
   <h1>Personal<br>Brand OS</h1>
   <p class="sub">The Sunday sitting. LinkedIn first, then X copies, then the NW recordings and review.</p>
   <div class="stats" id="stats"></div>
-  <div class="row between"><span class="pill" id="count">Loading…</span><label class="small row"><input type="checkbox" id="onlyOpen"> Only open</label></div>
+  <div class="row between"><span class="pill" id="count">Loading…</span><div class="row"><button class="cta" id="newPost" type="button" style="padding:8px 16px">＋ New post</button><label class="small row"><input type="checkbox" id="onlyOpen"> Only open</label></div></div>
   <div id="layout"><aside id="side" aria-label="Posts"></aside><main id="main" style="display:flex;flex-direction:column;gap:14px;min-width:0"><div class="empty">Loading the week…</div></main></div>
 </div>
 <nav class="nav" aria-label="Sections">
@@ -206,7 +206,7 @@ function renderPosts(){
   const sg=it.imageSuggest&&safeUrl(it.imageSuggest.url)?it.imageSuggest:null;
   const pics=(it.images||[]).map((v,i)=>({v,i,url:typeof v==='object'?v.url:(/^sb:/.test(v)?v:''),label:typeof v==='object'?v.label:v})).filter(o=>o.url&&safeUrl(o.url));
   const words=(it.images||[]).filter(v=>typeof v==='string'&&!/^sb:/.test(v));
-  const imgs=(sg?`<label><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" data-m="${esc(sg.url)}" alt="Claude's pick"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Claude's pick</b></span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" data-m="${esc(own.url)}" alt="Your photo"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Your photo</b> · <button class="pill" id="ownRm" type="button">Remove</button></span></label>`:'')+pics.map(o=>`<label><input type="radio" name="img" value="${o.i}" ${it.imagePick===o.i?'checked':''}><img src="${esc(med(o.url))}" data-m="${esc(o.url)}" alt="${esc(o.label||'Photo')}"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small">${esc(o.label||'')}</span></label>`).join('');
+  const imgs=(sg?`<label><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" data-m="${esc(sg.url)}" alt="Claude's pick"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Claude's pick</b>${usedElsewhere(sg.url,it)?`<br><span style="color:var(--hot)">Already used: ${esc(usedElsewhere(sg.url,it))}</span>`:''}</span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" data-m="${esc(own.url)}" alt="Your photo"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Your photo</b> · <button class="pill" id="ownRm" type="button">Remove</button></span></label>`:'')+pics.map(o=>`<label><input type="radio" name="img" value="${o.i}" ${it.imagePick===o.i?'checked':''}><img src="${esc(med(o.url))}" data-m="${esc(o.url)}" alt="${esc(o.label||'Photo')}"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small">${esc(o.label||'')}${usedElsewhere(o.url,it)?`<br><span style="color:var(--hot)">Already used: ${esc(usedElsewhere(o.url,it))}</span>`:''}</span></label>`).join('');
   $('#main').innerHTML=`${tasteBox()}${navRow('posts',list)}
   <article class="box">
     <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc&&!isMissed(it)?'color:var(--ok)':''}">${sc&&!isMissed(it)?'✓ ':''}${esc(it.title)}</h2>${sc?.status==='done'?'':`<div class="row" style="flex-wrap:nowrap"><button class="ghost" id="yes" aria-label="Yes, keep" title="Yes, keep" aria-pressed="${verdictOf(it)==='keep'}">👍</button><button class="ghost" id="arch" aria-label="${isArch(it)?'Bring back from the archive':'Archive for later'}" title="${isArch(it)?'Bring back':'Archive for later'}">${isArch(it)?'↩':'📦'}</button><button class="ghost" id="trash" aria-label="No, delete this idea" title="No, delete">🗑</button></div>`}</div>
@@ -230,7 +230,7 @@ function renderPosts(){
   </article>`;
   wireNav('posts');
   const li=$('#li'),grow=()=>{li.style.height='auto';li.style.height=li.scrollHeight+'px'};grow();li.oninput=grow;
-  li.onchange=e=>save(it,{linkedin:e.target.value});
+  li.onchange=e=>{const v=e.target.value,first=v.replace(/\u2800/g,'').trim().split('\n')[0].slice(0,70);save(it,it.createdBy==='anton'&&it.title==='My post'&&first?{linkedin:v,title:first}:{linkedin:v});if(it.createdBy==='anton'&&first)renderSide()};
     const gs=$('#goShow');if(gs)gs.onclick=()=>{const q=$('#qbox');q.hidden=!q.hidden};
   $('#focusBtn').onclick=()=>{const d=$('#fw'),ta=$('#fwt');ta.value=li.value;$('#fwh').textContent=it.title;d.showModal();ta.focus();
     let tm;ta.oninput=()=>{clearTimeout(tm);$('#fws').textContent='Editing…';tm=setTimeout(async()=>{li.value=ta.value;await save(it,{linkedin:ta.value});$('#fws').textContent='Saved'},700)};
@@ -336,8 +336,17 @@ function renderCal(){
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();scrollTo({top:0})});
 $('#fab').onclick=()=>scrollTo({top:0,behavior:'smooth'});
 $('#onlyOpen').onchange=()=>{idx.posts=0;idx.nw=0;render()};
+$('#newPost').onclick=newPost;
 document.addEventListener('keydown',e=>{if(['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)||tab==='cal')return;const k=tab==='nw'?'nw':'posts',l=k==='nw'?nwList():postsList();if(e.key==='ArrowRight'&&idx[k]<l.length-1){idx[k]++;render()}if(e.key==='ArrowLeft'&&idx[k]>0){idx[k]--;render()}});
 const busy=()=>{const v=document.querySelector('video');return ['TEXTAREA','INPUT'].includes(document.activeElement?.tagName)||(!!v&&!v.paused)};
+const pickedUrl=i=>i.imagePick==='sugg'&&i.imageSuggest?i.imageSuggest.url:i.imagePick==='own'&&i.ownImage?i.ownImage.url:(typeof i.imagePick==='number'&&i.images&&typeof i.images[i.imagePick]==='object'?i.images[i.imagePick].url:'');
+function usedElsewhere(url,it){if(!url)return null;const o=items.find(x=>x!==it&&verdictOf(x)!=='kill'&&(x.schedule||isPosted(x))&&pickedUrl(x)===url);return o?o.title:null}
+function mondayOf(d){const x=new Date(d);x.setHours(12);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k+(k>=5?7:0));return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+async function newPost(){if(!db){toast('Not saved: open signed in to claude.ai');return}
+  const id='a'+Date.now().toString(36);const order=Math.max(0,...items.map(i=>i.order||0))+1;
+  const doc={title:'My post',lane:'linkedin',linkedin:'',images:[],nw:{suits:false},week:mondayOf(new Date()),order,createdBy:'anton',createdAt:new Date().toISOString(),verdict:null};
+  try{await db.collection('ideas').doc(id).set(doc)}catch(e){toast('Not saved ('+(e.code||'error')+')');return}
+  if(!items.find(i=>i.id===id))items.push({id,...doc});tab='posts';showArch=false;$('#onlyOpen').checked=false;idx.posts=postsList().findIndex(i=>i.id===id);if(idx.posts<0)idx.posts=0;render();setTimeout(()=>{const li=$('#li');if(li)li.focus()},50);toast('New post: write it here, it saves when you click away')}
 async function startApp(){
   assetsNS=ASSETS;
   db=DB;
