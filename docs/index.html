@@ -193,7 +193,7 @@ const safeUrl=u=>/^(sb:|https:\/\/)/.test(u||'');
 let db=null,assetsNS=null,items=[],cal={items:[]},stats=null,rounds=[],notes=[],tab='posts',idx={posts:0,nw:0},roundSel=null,verSel=null;
 const MOODS=['calm','punchy','funny','reflective'],FOOT=['me talking','b-roll','DJI US clips','screenshots'],MUSIC=['chill','epic','upbeat','no music'],STYLE=['Visualize Value','Founders archive','Kindle card','try a new style'];
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},4500)}
-function nextWeekday(){const taken=new Set([...(cal.items||[]).filter(x=>x.platform==='LinkedIn').map(x=>x.date),...items.filter(i=>i.schedule?.date).map(i=>i.schedule.date)]);const d=new Date();d.setHours(12);for(let k=0;k<60;k++){d.setDate(d.getDate()+1);const s=d.toISOString().slice(0,10);if(d.getDay()!==0&&d.getDay()!==6&&!taken.has(s))return s}return d.toISOString().slice(0,10)}
+function nextWeekday(skip){const taken=new Set([...(cal.items||[]).filter(x=>x.platform==='LinkedIn').map(x=>x.date),...items.filter(i=>i!==skip&&i.schedule?.date&&!isPosted(i)).map(i=>i.schedule.date)]);const d=new Date();d.setHours(12);for(let k=0;k<60;k++){d.setDate(d.getDate()+1);const s=d.toISOString().slice(0,10);if(d.getDay()!==0&&d.getDay()!==6&&!taken.has(s))return s}return d.toISOString().slice(0,10)}
 function zoom(src){const b=$('#lb');b.querySelector('img').src=src;b.showModal()}
 document.addEventListener('click',e=>{const im=e.target.closest('.sugg img');if(!im)return;e.preventDefault();e.stopPropagation();zoom(im.src)},true);
 async function save(it,patch){Object.assign(it,patch);if(!db){toast('Not saved: open signed in to claude.ai');return}
@@ -241,8 +241,8 @@ function renderPosts(){
     ${sc&&sc.status!=='done'?`<button class="ghost" id="chg" type="button" style="align-self:flex-start">Change day or take off</button>`:''}
     ${sc?.status==='done'?'':`<div class="box" style="padding:12px;border-style:dashed" id="qbox" hidden>
       <h3>Add to the go list</h3>
-      <div class="row"><input type="date" id="sd" value="${esc(sc?.date||nextWeekday())}" style="flex:1;min-width:140px"><input type="time" id="st" value="${esc(sc?.time||'07:00')}" style="width:120px"></div>
-      <div class="small" id="dayInfo"></div>
+      <div class="row"><input type="date" id="sd" value="${esc(sc?.date||nextWeekday(it))}" style="flex:1;min-width:140px"><input type="time" id="st" value="${esc(sc?.time||'07:00')}" style="width:120px"></div>
+      <button class="ghost" id="nextFree" type="button" style="align-self:flex-start"></button><div class="small" id="dayInfo"></div>
       <button class="cta" id="schedOk">${sc?'Save new day and time':'Add to the go list'}</button>
       ${sc?'<button class="ghost" id="schedClear">Take off the go list</button>':''}
 </div>`}
@@ -264,7 +264,7 @@ function renderPosts(){
   const sdI=$('#sd');if(sdI){const show=()=>{const d=sdI.value;if(!d)return;const nx=new Date(d+'T12:00');nx.setDate(nx.getDate()+1);const d2=nx.toISOString().slice(0,10);
     const on=(day,p)=>[...(cal.items||[]).filter(x=>x.date===day&&x.platform===p).map(x=>x.title),...(p==='LinkedIn'?items.filter(i=>i!==it&&i.schedule?.date===day).map(i=>i.title+(i.schedule.status==='done'?'':' (queued)')):[])];
     const li1=on(d,'LinkedIn'),x2=on(d2,'X');
-    $('#dayInfo').innerHTML=`<b>${niceDate(d)}, LinkedIn:</b> ${li1.length?'<span style="color:var(--hot)">already '+esc(li1.join(', '))+'</span>':'free'}<br><b>${niceDate(d2)}, X:</b> ${x2.length?esc(x2.join(', ')):'free'}`};sdI.onchange=show;show()}
+    $('#dayInfo').innerHTML=`<b>${niceDate(d)}, LinkedIn:</b> ${li1.length?'<span style="color:var(--hot)">already '+esc(li1.join(', '))+'</span>':'free'}<br><b>${niceDate(d2)}, X:</b> ${x2.length?esc(x2.join(', ')):'free'}`};sdI.onchange=show;show();const nf=$('#nextFree'),fd=nextWeekday(it);nf.textContent='Next free day: '+niceDate(fd);nf.onclick=()=>{sdI.value=fd;show()}}
   const so=$('#schedOk');if(so)so.onclick=async()=>{const d=$('#sd').value,tm=$('#st').value||'07:00';if(!d)return;if(li.value!==it.linkedin)await save(it,{linkedin:li.value});await save(it,{schedule:{date:d,time:tm,status:'queued'},verdict:it.verdict||'keep'});render();toast(`On the go list for ${niceDate(d)} ${tm}. Type "go" in chat to schedule.`)};
   const sc2=$('#schedClear');if(sc2)sc2.onclick=async()=>{await save(it,{schedule:null});render()};
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const v=verdictOf(it)===b.dataset.v?null:b.dataset.v;await save(it,{verdict:v,linkedin:li.value});if(v&&!$('#onlyOpen').checked&&idx.posts<list.length-1)idx.posts++;render()});
