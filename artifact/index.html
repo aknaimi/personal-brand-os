@@ -45,7 +45,7 @@ select{width:auto;border-radius:999px;padding:5px 12px;font-size:13px}
 textarea.li{min-height:240px;resize:vertical;line-height:1.5}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .opts label{display:flex;flex-direction:column;gap:6px;cursor:pointer;border:2px solid var(--line);border-radius:14px;padding:6px}.opts label:has(input:checked){border-color:var(--ok)}.opts input{position:absolute;opacity:0}.nophoto{color:var(--muted,#999)}
-.opts img{width:100%;aspect-ratio:4/5;height:auto;object-fit:cover;border-radius:10px}
+.opts label{position:relative}.zm{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:zoom-in;display:grid;place-items:center;padding:0}.opts img{width:100%;aspect-ratio:4/5;height:auto;object-fit:cover;border-radius:10px}
 ol,ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .say{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin:0}
 .cal{overflow-x:auto}
@@ -170,7 +170,7 @@ const MOODS=['calm','punchy','funny','reflective'],FOOT=['me talking','b-roll','
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},4500)}
 function nextWeekday(skip){const taken=new Set([...(cal.items||[]).filter(x=>x.platform==='LinkedIn').map(x=>x.date),...items.filter(i=>i!==skip&&i.schedule?.date&&!isPosted(i)).map(i=>i.schedule.date)]);const d=new Date();d.setHours(12);for(let k=0;k<60;k++){d.setDate(d.getDate()+1);const s=d.toISOString().slice(0,10);if(d.getDay()!==0&&d.getDay()!==6&&!taken.has(s))return s}return d.toISOString().slice(0,10)}
 function zoom(src){const b=$('#lb');b.querySelector('img').src=src;b.showModal()}
-document.addEventListener('click',e=>{const im=e.target.closest('.sugg img');if(!im)return;e.preventDefault();e.stopPropagation();zoom(im.src)},true);
+document.addEventListener('click',e=>{const z=e.target.closest('.zm');if(z){e.preventDefault();e.stopPropagation();const i=z.parentElement.querySelector('img');if(i)zoom(i.src);return}const im=e.target.closest('.sugg img');if(!im)return;e.preventDefault();e.stopPropagation();zoom(im.src)},true);
 async function save(it,patch){Object.assign(it,patch);if(!db){toast('Not saved: open signed in to claude.ai');return}
   try{await db.collection('ideas').doc(it.id).update(patch)}catch(e){toast('Not saved ('+(e.code||'error')+')')}}
 const verdictOf=i=>i.verdict==='bin'?'kill':i.verdict==='tweak'?'refine':i.verdict;
@@ -178,23 +178,26 @@ const niceDate=d=>{try{return new Date(d+'T12:00').toLocaleDateString('en-GB',{w
 const today=()=>new Date().toISOString().slice(0,10);
 const isPosted=i=>i.schedule?.status==='done'&&i.schedule.date<=today();
 const isMissed=i=>i.schedule&&i.schedule.status!=='done'&&i.schedule.date<today();
-function postsList(){let l=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&!isPosted(i));if($('#onlyOpen').checked)l=l.filter(i=>!i.verdict);return l}
+let showArch=false;const isArch=i=>i.archived===true;
+function postsList(){let l=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&!isPosted(i)&&(showArch?isArch(i):!isArch(i)));if(showArch)return l;if($('#onlyOpen').checked)l=l.filter(i=>!i.verdict);return l}
 function nwList(){let l=items.filter(i=>i.nw&&verdictOf(i)!=='kill'&&(i.lane==='nw-only'||i.nw.suits!==false));if($('#onlyOpen').checked)l=l.filter(i=>!i.nw.recorded);return l}
 function renderStats(){const s=stats,el=$('#stats');if(!s){el.innerHTML='';return}
   el.innerHTML=['linkedin','x','ig'].map(k=>{const p=s[k]||{};return `<div class="stat"><h3>${k==='ig'?'NW · IG':k==='x'?'X':'LinkedIn'}</h3><div class="n">${fmt(p.total)}</div><div class="t" title="${esc(p.best?.title)}">${p.best?('Best: '+esc(p.best.title)):esc(p.label||'')}</div></div>`}).join('')}
 function renderSide(){const el=$('#side');if(!el)return;if(tab==='cal'){el.innerHTML='';return}
   const list=tab==='nw'?nwList():postsList(),k=tab==='nw'?'nw':'posts';
-  el.innerHTML=`<h3>${tab==='nw'?'To record':'Posts'}</h3>`+list.map((it,i)=>{const sc=it.schedule,st=tab==='nw'?(it.nw?.recorded?'✓':''):(sc?.status==='done'?'✓✓':sc?'✓':'');
+  el.innerHTML=`<h3>${tab==='nw'?'To record':showArch?'Archive':'Posts'}</h3>`+list.map((it,i)=>{const sc=it.schedule,st=tab==='nw'?(it.nw?.recorded?'✓':''):(sc?.status==='done'?'✓✓':sc?'✓':'');
     return `<button class="si ${i===idx[k]?'on':''} ${st?'rd':''}" data-i="${i}"><span>${st?st+' ':''}${esc(it.title)}</span>${sc&&tab!=='nw'?`<span class="small">${niceDate(sc.date)}</span>`:''}</button>`}).join('');
-  el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx[k]=+b.dataset.i;render();document.querySelector('#main').scrollTo?.(0,0)})}
+  if(tab!=='nw'){const na=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&isArch(i)).length;if(na||showArch)el.innerHTML+=`<button class="si" id="archToggle" style="margin-top:10px;border-top:1px solid var(--soft)"><span>${showArch?'← Back to this week':'📦 Archive ('+na+')'}</span></button>`}
+  el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{idx[k]=+b.dataset.i;render();document.querySelector('#main').scrollTo?.(0,0)});
+  const at=el.querySelector('#archToggle');if(at)at.onclick=()=>{showArch=!showArch;idx.posts=0;render()}}
 function render(){renderStats();document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));if(tab==='posts')renderPosts();else if(tab==='nw')renderNW();else renderCal();renderSide()}
 function navRow(key,list){const i=idx[key];return `<div class="row between"><span class="pill">${list.length?`${i+1} of ${list.length}`:'0'}</span><div class="row"><button class="ghost" id="prev" ${i<=0?'disabled':''} aria-label="Previous">←</button><button class="ghost" id="next" ${i>=list.length-1?'disabled':''} aria-label="Next">→</button></div></div>`}
 function wireNav(key){const p=$('#prev'),n=$('#next');if(p)p.onclick=()=>{idx[key]--;render()};if(n)n.onclick=()=>{idx[key]++;render()}}
 
 function tasteBox(){const t=stats&&stats.taste;if(!t||!(t.lines||[]).length)return'';return `<details class="box" style="padding:12px 14px"><summary class="small" style="cursor:pointer"><b>What Claude learned from your picks</b> · ${esc(t.updated||'')}</summary><ul style="margin-top:8px">${t.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`}
 function renderPosts(){
-  const list=postsList(),posted=items.filter(i=>i.lane!=='nw-only'&&isPosted(i)),all=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&!isPosted(i)),done=all.filter(i=>i.verdict).length,killed=items.filter(i=>verdictOf(i)==='kill').length;
-  $('#count').textContent=`${all.length-done} of ${all.length} to decide${posted.length?` · ${posted.length} posted`:''}`;
+  const list=postsList(),posted=items.filter(i=>i.lane!=='nw-only'&&isPosted(i)),all=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&!isPosted(i)&&!isArch(i)),archived=items.filter(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&isArch(i)),done=all.filter(i=>i.verdict).length,killed=items.filter(i=>verdictOf(i)==='kill').length;
+  $('#count').textContent=showArch?`📦 Archive · ${archived.length} parked for later`:`${all.length-done} of ${all.length} to decide${posted.length?` · ${posted.length} posted`:''}${archived.length?` · ${archived.length} archived`:''}`;
   if(idx.posts>=list.length)idx.posts=Math.max(0,list.length-1);
   const it=list[idx.posts];
   if(!it){$('#main').innerHTML=`<div class="empty">${all.length?'All decided. Type "go" in chat and Claude schedules what you queued.':'No posts yet. The Friday job fills this page.'}</div>`;return}
@@ -203,10 +206,10 @@ function renderPosts(){
   const sg=it.imageSuggest&&safeUrl(it.imageSuggest.url)?it.imageSuggest:null;
   const pics=(it.images||[]).map((v,i)=>({v,i,url:typeof v==='object'?v.url:(/^sb:/.test(v)?v:''),label:typeof v==='object'?v.label:v})).filter(o=>o.url&&safeUrl(o.url));
   const words=(it.images||[]).filter(v=>typeof v==='string'&&!/^sb:/.test(v));
-  const imgs=(sg?`<label><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" data-m="${esc(sg.url)}" alt="Claude's pick"><span class="small"><b>Claude's pick</b></span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" data-m="${esc(own.url)}" alt="Your photo"><span class="small"><b>Your photo</b> · <button class="pill" id="ownRm" type="button">Remove</button></span></label>`:'')+pics.map(o=>`<label><input type="radio" name="img" value="${o.i}" ${it.imagePick===o.i?'checked':''}><img src="${esc(med(o.url))}" data-m="${esc(o.url)}" alt="${esc(o.label||'Photo')}"><span class="small">${esc(o.label||'')}</span></label>`).join('');
+  const imgs=(sg?`<label><input type="radio" name="img" value="sugg" ${it.imagePick==='sugg'?'checked':''}><img src="${esc(med(sg.url))}" data-m="${esc(sg.url)}" alt="Claude's pick"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Claude's pick</b></span></label>`:'')+(own?`<label><input type="radio" name="img" value="own" ${it.imagePick==='own'?'checked':''}><img src="${esc(med(own.url))}" data-m="${esc(own.url)}" alt="Your photo"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small"><b>Your photo</b> · <button class="pill" id="ownRm" type="button">Remove</button></span></label>`:'')+pics.map(o=>`<label><input type="radio" name="img" value="${o.i}" ${it.imagePick===o.i?'checked':''}><img src="${esc(med(o.url))}" data-m="${esc(o.url)}" alt="${esc(o.label||'Photo')}"><button type="button" class="zm" aria-label="Zoom in">⤢</button><span class="small">${esc(o.label||'')}</span></label>`).join('');
   $('#main').innerHTML=`${tasteBox()}${navRow('posts',list)}
   <article class="box">
-    <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc&&!isMissed(it)?'color:var(--ok)':''}">${sc&&!isMissed(it)?'✓ ':''}${esc(it.title)}</h2>${sc?.status==='done'?'':`<div class="row" style="flex-wrap:nowrap"><button class="ghost" id="yes" aria-label="Yes, keep" title="Yes, keep" aria-pressed="${verdictOf(it)==='keep'}">👍</button><button class="ghost" id="trash" aria-label="No, delete this idea" title="No, delete">🗑</button></div>`}</div>
+    <div class="row between" style="align-items:flex-start"><h2 style="flex:1;min-width:0;${sc&&!isMissed(it)?'color:var(--ok)':''}">${sc&&!isMissed(it)?'✓ ':''}${esc(it.title)}</h2>${sc?.status==='done'?'':`<div class="row" style="flex-wrap:nowrap"><button class="ghost" id="yes" aria-label="Yes, keep" title="Yes, keep" aria-pressed="${verdictOf(it)==='keep'}">👍</button><button class="ghost" id="arch" aria-label="${isArch(it)?'Bring back from the archive':'Archive for later'}" title="${isArch(it)?'Bring back':'Archive for later'}">${isArch(it)?'↩':'📦'}</button><button class="ghost" id="trash" aria-label="No, delete this idea" title="No, delete">🗑</button></div>`}</div>
     <div class="small" style="${isMissed(it)?'color:var(--hot)':''}">${isMissed(it)?`Missed: was on the go list for ${niceDate(sc.date)} but never got your "go", so it didn't go out`:sc?`On the go list for ${niceDate(sc.date)} ${esc(sc.time)} · goes out once you type "go"`:'Not on the go list yet'}${it.nw?.suits===false?'':' · NW card on the NW tab'}</div>
     ${(()=>{const src=it.repost?['Repost',it.repost.who,it.repost.url]:it.remix?['Remix of',it.remix.from,it.remix.url]:t?['Your tweet',`${fmt(t.views)} views`,t.url]:null;return src?`<div class="small">${src[0]} ${esc(src[1]||'')}${/^https:\/\//.test(src[2]||'')?` · <a href="${esc(src[2])}" target="_blank" rel="noopener">open</a>`:''}</div>`:''})()}
     <h3><label for="li">Post · LinkedIn and X, saves when you click away</label></h3>
@@ -234,9 +237,10 @@ function renderPosts(){
     $('#fwd').onclick=async()=>{clearTimeout(tm);li.value=ta.value;if(ta.value!==it.linkedin)await save(it,{linkedin:ta.value});d.close();render()}};
   const cg=$('#chg');if(cg)cg.onclick=()=>{const q=$('#qbox');q.hidden=!q.hidden};
   const ys=$('#yes');if(ys)ys.onclick=async()=>{await save(it,{verdict:'keep'});if(idx.posts<list.length-1)idx.posts++;render();toast('Kept: '+it.title)};
+  const ar=$('#arch');if(ar)ar.onclick=async()=>{const back=isArch(it);await save(it,back?{archived:false}:{archived:true,schedule:null});if(back&&!items.some(i=>i.lane!=='nw-only'&&verdictOf(i)!=='kill'&&isArch(i))){showArch=false;idx.posts=0}render();toast(back?'Back in the list: '+it.title:'Archived for later: '+it.title)};
   const tr=$('#trash');if(tr)tr.onclick=async()=>{await save(it,{verdict:'kill',schedule:null});render();toast('Deleted: '+it.title)};
   $('#copyBtn').onclick=async e=>{try{await navigator.clipboard.writeText(li.value);e.target.textContent='Copied'}catch{li.select();e.target.textContent='Selected'}};
-  const sdI=$('#sd');if(sdI){const show=()=>{const d=sdI.value;if(!d)return;const nx=new Date(d+'T12:00');nx.setDate(nx.getDate()+1);const d2=nx.toISOString().slice(0,10);
+  const sdI=$('#sd');if(sdI){const show=()=>{const d=sdI.value;if(!d)return;const d2=d;
     const on=(day,p)=>[...(cal.items||[]).filter(x=>x.date===day&&x.platform===p).map(x=>x.title),...(p==='LinkedIn'?items.filter(i=>i!==it&&i.schedule?.date===day).map(i=>i.title+(i.schedule.status==='done'?'':' (queued)')):[])];
     const li1=on(d,'LinkedIn'),x2=on(d2,'X');
     $('#dayInfo').innerHTML=`<b>${niceDate(d)}, LinkedIn:</b> ${li1.length?'<span style="color:var(--hot)">already '+esc(li1.join(', '))+'</span>':'free'}<br><b>${niceDate(d2)}, X:</b> ${x2.length?esc(x2.join(', ')):'free'}`};sdI.onchange=show;show();const nf=$('#nextFree'),fd=nextWeekday(it);nf.textContent='Next free day: '+niceDate(fd);nf.onclick=()=>{sdI.value=fd;show()}}
